@@ -1,0 +1,162 @@
+@import '@house-of-wizard/shared/styles.css';
+
+/* Kept per app: Vite inlines the import above before @tailwindcss/postcss runs,
+   so an @source inside the shared file would resolve against the app instead. */
+@source '../../../packages/shared/src';
+
+/*
+ * House of Wizard — "Midnight Violet + Gold"
+ * Violet carries identity and actions; gold is reserved for highlights,
+ * kickers, and emphasis. All decorative gradients read from the vars below
+ * so light and dark modes share one system.
+ */
+:root {
+  --glow-a: rgba(124, 58, 237, 0.14);
+  --glow-b: rgba(217, 119, 6, 0.1);
+  --glow-c: rgba(192, 132, 252, 0.12);
+  --header-bg: rgba(255, 255, 255, 0.72);
+  --footer-bg: oklch(0.216 0.062 290);
+  --footer-fg: oklch(0.92 0.023 295);
+  --gold: oklch(0.666 0.157 58);
+  --gold-soft: oklch(0.937 0.069 84);
+  --gold-foreground: oklch(0.36 0.09 55);
+  --brand-from: oklch(0.541 0.247 293.009);
+  --brand-to: oklch(0.666 0.157 58);
+
+  --background: oklch(0.988 0.004 300);
+  --foreground: oklch(0.245 0.045 292);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.245 0.045 292);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.245 0.045 292);
+  --primary: oklch(0.541 0.247 293.009);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.945 0.028 297);
+  --secondary-foreground: oklch(0.38 0.1 293);
+  --muted: oklch(0.958 0.014 298);
+  --muted-foreground: oklch(0.505 0.036 291);
+  --accent: oklch(0.936 0.041 296);
+  --accent-foreground: oklch(0.33 0.09 293);
+  --skeleton: var(--accent);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(0.912 0.022 296);
+  --input: oklch(0.912 0.022 296);
+  --ring: oklch(0.606 0.25 292.717);
+  --chart-1: oklch(0.541 0.247 293.009);
+  --chart-2: oklch(0.666 0.157 58);
+  --chart-3: oklch(0.6 0.118 184.704);
+  --chart-4: oklch(0.604 0.26 302);
+  --chart-5: oklch(0.398 0.07 227.392);
+  /* Rainbow CTA — re-tinted to the brand spectrum */
+  --color-1: oklch(0.604 0.26 302);
+  --color-2: oklch(0.666 0.157 58);
+  --color-3: oklch(0.541 0.247 293.009);
+  --color-4: oklch(0.828 0.189 84.429);
+  --color-5: oklch(0.7 0.2 330);
+}
+
+.dark {
+  --glow-a: rgba(139, 92, 246, 0.16);
+  --glow-b: rgba(251, 191, 36, 0.08);
+  --glow-c: rgba(167, 139, 250, 0.12);
+  --header-bg: rgba(15, 14, 30, 0.72);
+  --footer-bg: oklch(0.145 0.045 287);
+  --footer-fg: oklch(0.92 0.023 295);
+  --gold: oklch(0.828 0.189 84.429);
+  --gold-soft: oklch(0.28 0.06 75);
+  --gold-foreground: oklch(0.9 0.14 85);
+  --brand-from: oklch(0.702 0.183 293.541);
+  --brand-to: oklch(0.828 0.189 84.429);
+
+  --background: oklch(0.172 0.046 285);
+  --foreground: oklch(0.96 0.012 300);
+  --card: oklch(0.22 0.05 287);
+  --card-foreground: oklch(0.96 0.012 300);
+  --popover: oklch(0.2 0.05 287);
+  --popover-foreground: oklch(0.96 0.012 300);
+  --primary: oklch(0.702 0.183 293.541);
+  --primary-foreground: oklch(0.17 0.05 285);
+  --secondary: oklch(0.27 0.05 288);
+  --secondary-foreground: oklch(0.96 0.012 300);
+  --muted: oklch(0.26 0.048 288);
+  --muted-foreground: oklch(0.72 0.033 293);
+  --accent: oklch(0.3 0.058 289);
+  --accent-foreground: oklch(0.96 0.012 300);
+  --skeleton: var(--accent);
+  --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(0.29 0.05 289);
+  --input: oklch(0.29 0.05 289);
+  --ring: oklch(0.606 0.25 292.717);
+  --chart-1: oklch(0.702 0.183 293.541);
+  --chart-2: oklch(0.828 0.189 84.429);
+  --chart-3: oklch(0.696 0.17 162.48);
+  --chart-4: oklch(0.67 0.22 302);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --color-1: oklch(0.67 0.22 302);
+  --color-2: oklch(0.828 0.189 84.429);
+  --color-3: oklch(0.702 0.183 293.541);
+  --color-4: oklch(0.828 0.189 84.429);
+  --color-5: oklch(0.75 0.2 330);
+}
+
+@theme inline {
+  /* next/font names the families itself: use the variables it sets on <body>. */
+  --font-sans: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-faculty-glyphic), ui-serif, Georgia, serif;
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-gold-foreground: var(--gold-foreground);
+}
+
+body {
+  font-family: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  ::selection {
+    background-color: color-mix(in oklch, var(--primary) 22%, transparent);
+  }
+}
+
+/* Ambient page canvas: soft brand glows over the base background. */
+@utility bg-brand-canvas {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(56rem 30rem at 12% -8%, var(--glow-a), transparent 62%),
+    radial-gradient(44rem 26rem at 105% 8%, var(--glow-b), transparent 58%),
+    radial-gradient(40rem 24rem at 50% 112%, var(--glow-c), transparent 60%);
+  background-attachment: local;
+}
+
+/* Soft section wash fades into the shared canvas instead of creating hard bands. */
+@utility bg-section-wash {
+  background-color: transparent;
+  background-image:
+    radial-gradient(
+      ellipse 90% 88% at 50% 50%,
+      color-mix(in oklch, var(--muted) 42%, transparent) 0%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 55% 70% at 4% 50%,
+      color-mix(in oklch, var(--glow-a) 72%, transparent),
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 55% 70% at 96% 50%,
+      color-mix(in oklch, var(--glow-c) 72%, transparent),
+      transparent 100%
+    );
+  background-blend-mode: normal;
+}
+
+@utility text-gradient-brand {
+  background-image: linear-gradient(100deg, var(--brand-from) 20%, var(--brand-to) 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}

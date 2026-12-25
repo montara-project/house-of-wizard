@@ -1,0 +1,51 @@
+# Dependency vulnerability scan. govulncheck reports only the Go modules the
+# binaries actually call; bun audit reports the npm tree that ships. Both run
+# on pushes and pull requests, and weekly, so a newly published advisory
+# surfaces without a push.
+name: Security Audit
+
+on:
+  push:
+    branches: ['main', 'dev']
+  pull_request:
+  schedule:
+    # 03:00 UTC every Monday.
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    runs-on: avrea-ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/api/go.mod
+          # Avrea runners cache Go modules and builds themselves.
+          cache: false
+
+      - name: Scan Go modules
+        working-directory: apps/api
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...
+
+  bun-audit:
+    runs-on: avrea-ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Scan npm dependencies
+        run: bun run audit:prod
+        env:
+          # Avrea points npm at its package cache; ask npm itself for advisories.
+          npm_config_registry: https://registry.npmjs.org/

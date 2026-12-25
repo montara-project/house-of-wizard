@@ -1,0 +1,10 @@
+@import url('https://fonts.googleapis.com/css2?family=Nunito+Sans:ital,opsz,wght@0,6..12,200..1000;1,6..12,200..1000&display=swap');
+@import '@house-of-wizard/shared/styles.css';
+
+/* Kept per app: Vite inlines the import above before @tailwindcss/postcss runs,
+   so an @source inside the shared file would resolve against the app instead. */
+@source '../../../packages/shared/src';
+
+@theme inline {
+  --font-sans: 'Nunito Sans', sans-serif;
+}

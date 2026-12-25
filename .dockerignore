@@ -1,0 +1,14 @@
+# Build context for the admin image (apps/admin-ui/deploy/Dockerfile, built from the root).
+# The API image builds from apps/api with its own .dockerignore.
+.git
+.github
+.omc
+.claude
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+# The API source is not needed; its package.json is (workspace manifest).
+apps/api/*
+!apps/api/package.json

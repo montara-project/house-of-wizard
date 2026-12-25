@@ -1,0 +1,21 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "new-york",
+  "rsc": true,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "src/styles.css",
+    "baseColor": "neutral",
+    "cssVariables": true,
+    "prefix": ""
+  },
+  "aliases": {
+    "components": "@house-of-wizard/shared/components",
+    "utils": "@house-of-wizard/shared/lib/utils",
+    "ui": "@house-of-wizard/shared/components/ui",
+    "lib": "@house-of-wizard/shared/lib",
+    "hooks": "@house-of-wizard/shared/hooks"
+  },
+  "iconLibrary": "lucide"
+}
