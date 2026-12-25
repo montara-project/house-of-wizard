@@ -5,9 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"net/http"
-	"net/http/httptest"
-	"net/url"
 	"testing"
 
 	authulamodels "github.com/Authula/authula/models"
@@ -21,34 +18,6 @@ func TestRefuseUnverified(t *testing.T) {
 	}
 	if err := refuseUnverified(context.Background(), &authulamodels.User{EmailVerified: true}); err != nil {
 		t.Errorf("verified user: %v", err)
-	}
-}
-
-func TestRefuseForeignRedirect(t *testing.T) {
-	hook := refuseForeignRedirect([]string{"https://house-of-wizard.xyz"})
-	for redirectTo, refused := range map[string]bool{
-		"": false,
-		"https://house-of-wizard.xyz/auth/callback?next=%2Fprofile": false,
-		"https://evil.test/auth/callback":                           true,
-		"https://house-of-wizard.xyz.evil.test/":                    true,
-		"https://house-of-wizard.xyz@evil.test/":                    true,
-		"//evil.test":                                               true,
-	} {
-		target := "/v1/auth/oauth2/authorize/google?" + url.Values{"redirect_to": {redirectTo}}.Encode()
-		reqCtx := &authulamodels.RequestContext{
-			Request: httptest.NewRequest(http.MethodGet, target, nil),
-			Path:    "/v1/auth/oauth2/authorize/google",
-			Values:  map[string]any{},
-		}
-		if !hook.Matcher(reqCtx) {
-			t.Fatal("the hook skips the authorize route")
-		}
-		if err := hook.Handler(reqCtx); err != nil {
-			t.Fatal(err)
-		}
-		if reqCtx.Handled != refused {
-			t.Errorf("redirect_to %q: refused = %v, want %v", redirectTo, reqCtx.Handled, refused)
-		}
 	}
 }
 

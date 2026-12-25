@@ -120,7 +120,7 @@ or (
   http.host eq "admin.house-of-wizard.xyz"
   and not http.request.uri.path in {
     "/" "/index.html" "/robots.txt" "/manifest.json"
-    "/sign-in" "/sign-in/" "/dashboard" "/dashboard/" "/mini-courses" "/mini-courses/"
+    "/sign-in" "/sign-in/" "/auth/callback" "/auth/callback/" "/dashboard" "/dashboard/" "/mini-courses" "/mini-courses/"
     "/analytics" "/analytics/" "/analytics/overview" "/analytics/overview/"
     "/analytics/traffic" "/analytics/traffic/" "/analytics/content" "/analytics/content/"
     "/transactions" "/transactions/" "/transactions/all" "/transactions/all/"
@@ -157,7 +157,7 @@ and (
   or (
     http.host eq "admin.house-of-wizard.xyz"
     and http.request.method eq "GET"
-    and not http.request.uri.path in {"/robots.txt" "/manifest.json"}
+    and not http.request.uri.path in {"/robots.txt" "/manifest.json" "/auth/callback" "/auth/callback/"}
     and not starts_with(http.request.uri.path, "/api/auth/")
     and not starts_with(http.request.uri.path, "/assets/")
     and not starts_with(http.request.uri.path, "/_next/")

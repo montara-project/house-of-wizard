@@ -28,6 +28,7 @@ secret is passed as a process argument.
 | `MIGRATE_ON_BOOT`                        | Apply the embedded migrations before serving.                                                                                                                        |
 | `SEED_ON_BOOT`                           | Run the seeders before serving; needs `SUPER_USER`.                                                                                                                  |
 | `SUPER_USER`                             | `email:password`, password of 12 to 128 characters.                                                                                                                  |
+| `OIDC_*`                                 | Admin single sign-on, see [below](#admin-single-sign-on).                                                                                                            |
 | `WEB_URL`                                | Origin of the web app: Midtrans returns the buyer to `/payment/finish` there, and a Google sign-in may end there.                                                    |
 | `MIDTRANS_SERVER_KEY`, `MIDTRANS_SNAP_URL` | Payments. Without the key, checkout answers 503.                                                                                                                   |
 | `STORAGE_*`                              | S3 bucket for uploads. Without credentials, uploads answer 503.                                                                                                      |
@@ -95,6 +96,31 @@ The API accepts either the cookie or `Authorization: Bearer <access_token>`.
 - A state-changing request that a browser sends from another origin is
   refused with 403 unless the origin is in `CORS_ALLOWED_ORIGINS`. Clients
   that are not browsers are unaffected.
+
+### Admin single sign-on
+
+The admin app can sign in through Pocket ID, or any other OpenID Connect
+provider with a discovery document. Register a client there with the redirect
+URI `$AUTH_BASE_URL/v1/auth/oauth2/callback/oidc`, then set `OIDC_ISSUER`,
+`OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`. The admin app's origin has to be in
+`CORS_ALLOWED_ORIGINS`.
+
+**Limit the client to your admin group.** Everyone the provider lets in with a
+verified email becomes an Admin, an existing customer included; a Super User
+stays one. Blocked, inactive and deleted accounts are refused.
+
+| Variable                      | Default     | Notes                                                                                             |
+| ----------------------------- | ----------- | ------------------------------------------------------------------------------------------------- |
+| `OIDC_PROVIDER_NAME`          | `Pocket ID` | Name on the sign-in button.                                                                       |
+| `OIDC_AUTO_PROVISION`         | `true`      | Create an Admin for a sign-in that matches no user. `false` refuses it.                           |
+| `OIDC_DISABLE_PASSWORD_LOGIN` | `false`     | Refuse the password of Admins and Super Users. Google and magic link still work for their emails. |
+
+- Removing someone from the group stops new sign-ins only. Their role and
+  sessions here stay, so block the account in the admin app as well.
+- The endpoints are read once, on boot. If the provider is down at that moment,
+  OIDC sign-in stays off until the API restarts. With passwords disabled no
+  admin can sign in meanwhile; set `OIDC_DISABLE_PASSWORD_LOGIN=false` to get in.
+- `GET /v1/auth/methods` tells the admin app which methods to show.
 
 ## Payments
 
