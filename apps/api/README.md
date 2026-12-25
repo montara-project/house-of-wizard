@@ -108,8 +108,16 @@ grants the membership and stores the invoice.
 
 `scripts/import_legacy.sql` copies the old database into an empty one, in one
 transaction. Its header lists the steps and variables. It stops and lists the
-rows the new schema cannot hold instead of dropping them. Ids and passwords are
-kept; sessions are not, so everybody signs in again once.
+rows the new schema cannot hold instead of dropping them. Passwords are kept;
+sessions are not, so everybody signs in again once.
+
+The old version 4 ids become version 7 ids that carry each row's `created_at`,
+and every reference follows. Built-in roles and transactions not paid yet keep
+their id: the code names the former, and Midtrans sends the latter back as the
+`order_id` when the customer pays.
+
+`scripts/db_transfer.sh` then moves the result to production, from one PostgreSQL
+container to another through a gzipped dump. Its header lists what stays behind.
 
 At cutover, change the Google redirect URI to
 `/v1/auth/oauth2/callback/google` on the API.
