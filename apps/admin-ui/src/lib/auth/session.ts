@@ -2,14 +2,20 @@ import type { SignInDto } from '@house-of-wizard/shared/dtos/auth'
 
 import { isAdminRole } from '@house-of-wizard/shared/constants/role'
 import { throwAxiosError } from '@house-of-wizard/shared/lib/axios-error'
-import { clearAuthTokens, setAuthTokens } from '@house-of-wizard/shared/lib/token-storage'
+import {
+  clearAuthTokens,
+  setAuthTokens,
+  type TokenPair,
+} from '@house-of-wizard/shared/lib/token-storage'
 
 import { services } from '../api/services'
 
-/** Sign in with email and password. Only admins are let in. */
-export async function signInWithEmail(credentials: SignInDto) {
+export const NO_ACCESS_MESSAGE = 'This account does not have access to the admin area.'
+
+/** Store the tokens, and end the session again unless it is an admin's. */
+async function startAdminSession(requestTokens: () => Promise<{ data: TokenPair }>) {
   try {
-    const tokens = await services.auth.signIn(credentials)
+    const tokens = await requestTokens()
     setAuthTokens(tokens.data)
 
     const profile = await services.auth.me()
@@ -20,7 +26,16 @@ export async function signInWithEmail(credentials: SignInDto) {
   }
 
   await signOut()
-  throw new Error('This account does not have access to the admin area.')
+  throw new Error(NO_ACCESS_MESSAGE)
+}
+
+export function signInWithEmail(credentials: SignInDto) {
+  return startAdminSession(() => services.auth.signIn(credentials))
+}
+
+/** Finish an OIDC sign-in, which left the browser with the API's session cookie. */
+export function finishOidcSignIn() {
+  return startAdminSession(() => services.auth.tokens())
 }
 
 /**

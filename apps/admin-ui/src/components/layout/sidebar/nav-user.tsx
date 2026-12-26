@@ -20,7 +20,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { ChevronsUpDown, LogOut, RotateCcw } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { signOut } from '@/lib/auth/email-auth'
+import { signOut } from '@/lib/auth/session'
 
 type NavUserProps = {
   /** The signed-in user; undefined while the profile is loading. */

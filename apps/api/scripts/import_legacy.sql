@@ -17,6 +17,11 @@
 -- the new schema cannot hold are listed and stop the import; nothing is
 -- dropped or changed silently. Sessions are not imported, so everybody signs in
 -- again; passwords keep working.
+--
+-- The previous system used random (version 4) ids. Each one becomes a version 7
+-- id that carries the row's created_at, in every column that refers to it. Two
+-- kinds of rows keep their id: the built-in roles, which the code names, and
+-- transactions not paid yet, whose id Midtrans sends back as the order_id.
 
 \set ON_ERROR_STOP on
 \getenv legacy_host LEGACY_HOST
@@ -36,12 +41,25 @@ CREATE EXTENSION IF NOT EXISTS postgres_fdw;
 CREATE SERVER legacy_server FOREIGN DATA WRAPPER postgres_fdw
   OPTIONS (host :'legacy_host', port :'legacy_port', dbname :'legacy_db', options '-c default_transaction_read_only=on', fetch_size '5000');
 CREATE USER MAPPING FOR CURRENT_USER SERVER legacy_server OPTIONS (user :'legacy_user', password :'legacy_password');
-CREATE SCHEMA legacy;
+CREATE SCHEMA legacy_remote;
 IMPORT FOREIGN SCHEMA public LIMIT TO (
   roles, uploads, users, categories, instructors, webinars, webinar_attendances, webinar_enrolls, webinar_log_attendances,
   webinar_batches, webinar_privates, webinar_private_plans, webinar_private_members, webinar_private_attendances,
   webinar_private_enrolls, transactions, transaction_details, webinar_invoice_members
-) FROM SERVER legacy_server INTO legacy;
+) FROM SERVER legacy_server INTO legacy_remote;
+
+-- Work on a local copy: its ids are rewritten below.
+CREATE SCHEMA legacy;
+SELECT format('CREATE UNLOGGED TABLE legacy.%I AS SELECT * FROM legacy_remote.%I', foreign_table_name, foreign_table_name)
+FROM information_schema.foreign_tables WHERE foreign_table_schema = 'legacy_remote' \gexec
+
+-- The previous API stringified some JSON before saving it (plan features, payment
+-- callbacks), so the column holds a string with the document inside. Unwrap it.
+SELECT format($sql$
+  UPDATE legacy.%1$I SET %2$I = (%2$I #>> '{}')::json
+  WHERE json_typeof(%2$I) = 'string' AND (%2$I #>> '{}') ~ '^\s*[[{]' AND pg_input_is_valid(%2$I #>> '{}', 'json')
+$sql$, table_name, column_name)
+FROM information_schema.columns WHERE table_schema = 'legacy' AND data_type = 'json' \gexec
 
 -- Preflight ------------------------------------------------------------------
 
@@ -116,6 +134,39 @@ BEGIN
     RAISE EXCEPTION 'nothing was imported: fix the problems listed above in the legacy data and run this again';
   END IF;
 END $$;
+
+-- New ids --------------------------------------------------------------------
+
+CREATE TEMP TABLE id_map (old_id UUID PRIMARY KEY, new_id UUID NOT NULL UNIQUE) ON COMMIT DROP;
+
+-- The shift is in seconds because an interval with days would follow the
+-- daylight saving changes of the session's zone.
+SELECT format($sql$
+  INSERT INTO id_map
+  SELECT id, uuidv7(make_interval(secs => extract(epoch FROM created_at::timestamptz - clock_timestamp())::float8))
+  FROM legacy.%I
+  WHERE uuid_extract_version(id) IS DISTINCT FROM 7
+    AND id NOT IN (SELECT id FROM public.roles)
+    AND id NOT IN (SELECT id FROM legacy.transactions WHERE payment_status NOT IN ('success', 'settlement', 'paid'))
+  ON CONFLICT (old_id) DO NOTHING
+$sql$, table_name)
+FROM information_schema.tables WHERE table_schema = 'legacy' \gexec
+ANALYZE id_map;
+
+-- Every uuid column of the copy, primary and foreign keys alike.
+SELECT format('UPDATE legacy.%I t SET %I = m.new_id FROM id_map m WHERE m.old_id = t.%I', table_name, column_name, column_name)
+FROM information_schema.columns WHERE table_schema = 'legacy' AND data_type = 'uuid' \gexec
+
+-- Invoices hold copies of rows, ids included. Only the top level is rewritten:
+-- the payment_callback inside is Midtrans' own record and keeps its order_id.
+CREATE FUNCTION pg_temp.with_new_ids(doc JSONB) RETURNS JSONB LANGUAGE sql STABLE AS $$
+  SELECT jsonb_object_agg(e.key, coalesce(to_jsonb(m.new_id), e.value))
+  FROM jsonb_each(doc) e
+  LEFT JOIN id_map m ON m.old_id = CASE WHEN pg_input_is_valid(e.value #>> '{}', 'uuid') THEN (e.value #>> '{}')::uuid END
+$$;
+UPDATE legacy.webinar_invoice_members SET webinar_batch = pg_temp.with_new_ids(webinar_batch::jsonb) WHERE json_typeof(webinar_batch) = 'object';
+UPDATE legacy.webinar_invoice_members SET webinar_plan = pg_temp.with_new_ids(webinar_plan::jsonb) WHERE json_typeof(webinar_plan) = 'object';
+UPDATE legacy.webinar_invoice_members SET transaction = pg_temp.with_new_ids(transaction::jsonb) WHERE json_typeof(transaction) = 'object';
 
 -- Import ---------------------------------------------------------------------
 
@@ -200,7 +251,7 @@ SELECT id, created_at, updated_at, deleted_at, user_id, webinar_batch, webinar_p
 
 CREATE TEMP TABLE report (item TEXT, legacy NUMERIC, imported NUMERIC) ON COMMIT DROP;
 
-SELECT format('INSERT INTO report SELECT %L, (SELECT count(*) FROM legacy.%I), (SELECT count(*) FROM public.%I)', name, name, name)
+SELECT format('INSERT INTO report SELECT %L, (SELECT count(*) FROM legacy_remote.%I), (SELECT count(*) FROM public.%I)', name, name, name)
 FROM unnest(ARRAY[
   'uploads', 'users', 'categories', 'instructors', 'webinars', 'webinar_attendances', 'webinar_enrolls', 'webinar_log_attendances',
   'webinar_batches', 'webinar_privates', 'webinar_private_plans', 'webinar_private_members', 'webinar_private_attendances',
@@ -208,7 +259,7 @@ FROM unnest(ARRAY[
 ]) AS name \gexec
 
 INSERT INTO report
-SELECT 'transactions, sum of total', (SELECT coalesce(sum(total), 0) FROM legacy.transactions), (SELECT coalesce(sum(total), 0) FROM public.transactions);
+SELECT 'transactions, sum of total', (SELECT coalesce(sum(total), 0) FROM legacy_remote.transactions), (SELECT coalesce(sum(total), 0) FROM public.transactions);
 
 SELECT *, legacy = imported AS ok FROM report;
 DO $$
@@ -223,8 +274,13 @@ SELECT
   count(*) FILTER (WHERE u.email IS NOT NULL AND a.id IS NULL) AS users_who_need_google_or_a_password_reset
 FROM public.users u LEFT JOIN authula.accounts a ON a.user_id = u.id;
 
+SELECT
+  (SELECT count(*) FROM id_map) AS ids_changed_to_version_7,
+  count(*) AS unpaid_transactions_that_keep_their_id
+FROM public.transactions WHERE uuid_extract_version(id) IS DISTINCT FROM 7;
+
 -- Leave no trace of the legacy connection, its password included.
-DROP SCHEMA legacy CASCADE;
+DROP SCHEMA legacy, legacy_remote CASCADE;
 DROP SERVER legacy_server CASCADE;
 
 COMMIT;

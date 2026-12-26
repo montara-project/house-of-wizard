@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,7 +30,6 @@ import (
 	magiclinkplugin "github.com/Authula/authula/plugins/magic-link"
 	magiclinkplugintypes "github.com/Authula/authula/plugins/magic-link/types"
 	oauth2plugin "github.com/Authula/authula/plugins/oauth2"
-	oauth2services "github.com/Authula/authula/plugins/oauth2/services"
 	oauth2plugintypes "github.com/Authula/authula/plugins/oauth2/types"
 	sessionplugin "github.com/Authula/authula/plugins/session"
 
@@ -73,10 +73,12 @@ var authRouteMappings = []authulamodels.RouteMapping{
 			"POST:/email-password/request-password-reset",
 			"POST:/email-password/change-password",
 			"/magic-link/*",
-			"/oauth2/*",
 		},
 		Plugins: []string{sessionAuthOptional},
 	},
+	// "/oauth2/*" is left out on purpose. With a session, Authula links the
+	// provider's account to the signed-in user instead of signing in, which
+	// would tie an admin's OIDC account to whichever customer used the browser.
 	{
 		Paths: []string{
 			"POST:/email-password/send-email-verification",
@@ -135,28 +137,22 @@ func refuseUnverified(_ context.Context, u *authulamodels.User) error {
 	return nil
 }
 
-// refuseForeignRedirect stops an OAuth sign-in that would end on another site.
-// Authula ships the check but never runs it, so without this hook the API
-// redirects to whatever redirect_to names.
-func refuseForeignRedirect(trustedOrigins []string) authulamodels.Hook {
-	return authulamodels.Hook{
-		Stage: authulamodels.HookBefore,
-		Matcher: func(reqCtx *authulamodels.RequestContext) bool {
-			return strings.Contains(reqCtx.Path, "/oauth2/authorize/")
-		},
-		Handler: func(reqCtx *authulamodels.RequestContext) error {
-			redirectTo := reqCtx.Request.URL.Query().Get("redirect_to")
-			// Left out, the sign-in ends on the API's own root.
-			if redirectTo == "" {
-				return nil
-			}
-			if err := oauth2services.ValidateRedirectTo(redirectTo, trustedOrigins); err != nil {
-				reqCtx.SetJSONResponse(http.StatusBadRequest, map[string]string{"message": err.Error()})
-				reqCtx.Handled = true
-			}
-			return nil
-		},
+// refuseAdmins stops a password sign-in to an admin account, for when admins
+// have to use OIDC. It answers like a wrong password, so it does not reveal
+// which addresses are admins.
+func refuseAdmins(ctx context.Context, users *repositories.UserRepository, u *authulamodels.User) error {
+	id, err := uuid.Parse(u.ID)
+	if err != nil {
+		return err
 	}
+	roleID, _, err := users.Access(ctx, id)
+	if err != nil {
+		return err
+	}
+	if constant.IsAdminRole(roleID) {
+		return emailpasswordconstants.ErrInvalidCredentials
+	}
+	return nil
 }
 
 // tokenLifetime reads the issued-at and expiry times (Unix seconds) from a
@@ -306,13 +302,16 @@ func (i tokenIssuer) route() authulamodels.Route {
 // OAuth2 and email magic links on top of cookie sessions, with emails sent
 // through Resend. Authula migrates its own tables (users, accounts, sessions,
 // verifications) into authSchema of the app database when it starts, and
-// mirror runs after every user it creates or updates.
-func newAuth(cfg config.Config, mirror func(*authulamodels.User) error, logger *slog.Logger) *authula.Auth {
+// every user it creates or updates is mirrored into users.
+func newAuth(cfg config.Config, users *repositories.UserRepository, logger *slog.Logger) *authula.Auth {
 	// Assigned below; the hooks that use it only run once requests arrive.
 	var auth *authula.Auth
 
+	mirror := mirrorUser(users)
+	created := &createdUsers{ids: map[string]time.Time{}}
 	userHooks := &authulamodels.ServiceHooks[authulamodels.User]{}
 	userHooks.RegisterAfterCreate(mirror)
+	userHooks.RegisterAfterCreate(created.mark)
 	userHooks.RegisterAfterUpdate(mirror)
 
 	origins := splitCSV(cfg.App.CORSAllowedOrigins)
@@ -348,7 +347,8 @@ func newAuth(cfg config.Config, mirror func(*authulamodels.User) error, logger *
 		// Empty origins leave Authula's CORS at its "*" default, which it never
 		// answers with credentials: same-origin only, like the rest of the API.
 		authulaconfig.WithSecurity(authulamodels.SecurityConfig{
-			TrustedOrigins: origins,
+			// Where an OAuth sign-in may end.
+			TrustedOrigins: append(slices.Clone(origins), cfg.App.WebURL),
 			TrustedProxies: splitCSV(cfg.App.TrustedProxies),
 			CORS: authulamodels.CORSConfig{
 				AllowCredentials: true,
@@ -363,6 +363,7 @@ func newAuth(cfg config.Config, mirror func(*authulamodels.User) error, logger *
 	if !googleEnabled {
 		logger.Warn("google sign-in disabled: google-client-id is not set")
 	}
+	oidcEnabled := cfg.OIDC.Enabled()
 
 	auth = authula.New(&authula.AuthConfig{
 		Config: authConfig,
@@ -402,7 +403,12 @@ func newAuth(cfg config.Config, mirror func(*authulamodels.User) error, logger *
 				PasswordResetExpiresIn:   time.Hour,
 				ServiceHooks: &emailpasswordplugintypes.EmailPasswordServiceHooksConfig{
 					SignIn: &emailpasswordplugintypes.SignInServiceHooksConfig{
-						BeforeSignIn: refuseUnverified,
+						BeforeSignIn: func(ctx context.Context, u *authulamodels.User) error {
+							if err := refuseUnverified(ctx, u); err != nil || !cfg.OIDC.DisablePasswordLogin {
+								return err
+							}
+							return refuseAdmins(ctx, users, u)
+						},
 					},
 					// A reset password must also lock out whoever stole the old one.
 					PasswordChange: &emailpasswordplugintypes.PasswordChangeServiceHooksConfig{
@@ -417,13 +423,24 @@ func newAuth(cfg config.Config, mirror func(*authulamodels.User) error, logger *
 				ExpiresIn: 15 * time.Minute,
 			}),
 			oauth2plugin.New(oauth2plugintypes.OAuth2PluginConfig{
-				Enabled: googleEnabled,
+				Enabled: googleEnabled || oidcEnabled,
 				Providers: map[string]oauth2plugintypes.ProviderConfig{
 					"google": {
-						Enabled:      googleEnabled,
+						Enabled:      &googleEnabled,
 						ClientID:     cfg.Auth.GoogleClientID,
 						ClientSecret: cfg.Auth.GoogleClientSecret,
-						RedirectURL:  authConfig.BaseURL + authBasePath + "/oauth2/callback/google",
+						RedirectURL:  authConfig.BaseURL + oauthCallbackPath + "google",
+					},
+					oidcProvider: {
+						Enabled:            &oidcEnabled,
+						ClientID:           cfg.OIDC.ClientID,
+						ClientSecret:       cfg.OIDC.ClientSecret,
+						RedirectURL:        authConfig.BaseURL + oauthCallbackPath + oidcProvider,
+						AuthURL:            cfg.OIDC.AuthURL,
+						TokenURL:           cfg.OIDC.TokenURL,
+						UserInfoURL:        cfg.OIDC.UserInfoURL,
+						Scopes:             []string{"openid", "email", "profile"},
+						EmailVerifiedField: "email_verified",
 					},
 				},
 			}),
@@ -449,7 +466,15 @@ func newAuth(cfg config.Config, mirror func(*authulamodels.User) error, logger *
 		Order:   16,
 	})
 
-	auth.RegisterHook(refuseForeignRedirect(append(origins, cfg.App.WebURL)))
+	auth.RegisterRoute(methodsRoute(cfg.OIDC))
+	auth.RegisterHook(oidcGate{
+		autoProvision: cfg.OIDC.AutoProvision,
+		created:       created,
+		users:         users,
+		mirror:        mirror,
+		accounts:      auth.CoreServices,
+		logger:        logger,
+	}.hook())
 
 	// Order 20 runs after the jwt plugin's own minting hook (15).
 	auth.RegisterHook(authulamodels.Hook{
