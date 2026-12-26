@@ -5,7 +5,8 @@ import { Button } from '@house-of-wizard/shared/components/ui/button'
 import { Container } from '@house-of-wizard/shared/components/ui/container'
 import { Separator } from '@house-of-wizard/shared/components/ui/separator'
 import { Skeleton } from '@house-of-wizard/shared/components/ui/skeleton'
-import { IconArrowLeft, IconVideoOff } from '@tabler/icons-react'
+import { axiosErrorMessage } from '@house-of-wizard/shared/lib/axios-error'
+import { IconAlertTriangle, IconArrowLeft, IconVideoOff } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
@@ -15,9 +16,13 @@ import { queries } from '@/lib/api/queries'
 import WebinarGrid from '../webinar-grid'
 
 // The player reads `document` as soon as it is imported.
-const YoutubePlyr = dynamic(() => import('@house-of-wizard/shared/components/block/common/plyr'), {
-  ssr: false,
-})
+const YoutubeVideoPlayer = dynamic(
+  () => import('@house-of-wizard/shared/components/block/common/video-player'),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-full w-full" />,
+  }
+)
 
 const RELATED_COUNT = 3
 
@@ -31,7 +36,7 @@ export default function WebinarWatchContent({ slug }: { slug: string }) {
 }
 
 function Recording({ slug }: { slug: string }) {
-  const { data, isLoading } = useQuery(queries.webinars.slug(slug))
+  const { data, isLoading, error, refetch } = useQuery(queries.webinars.slug(slug))
   const webinar = data?.data
 
   if (isLoading) {
@@ -40,6 +45,17 @@ function Recording({ slug }: { slug: string }) {
         <Skeleton className="h-10 w-2/3" />
         <Skeleton className="aspect-video w-full rounded-lg" />
       </Container>
+    )
+  }
+
+  if (error) {
+    return (
+      <EmptyState
+        icon={IconAlertTriangle}
+        title="Webinar could not be loaded"
+        description={axiosErrorMessage(error)}
+        action={<Button onClick={() => refetch()}>Try again</Button>}
+      />
     )
   }
 
@@ -65,8 +81,8 @@ function Recording({ slug }: { slug: string }) {
     <Container className="grid gap-7.5 pb-4 lg:pb-6">
       <h1 className="font-serif text-4xl font-semibold tracking-wide">{webinar.title}</h1>
       <p className="text-base text-muted-foreground sm:text-lg">{webinar.description}</p>
-      <div className="aspect-video overflow-hidden rounded-lg bg-muted">
-        <YoutubePlyr src={webinar.recording_url} />
+      <div className="aspect-video w-full overflow-hidden rounded-lg bg-muted">
+        <YoutubeVideoPlayer src={webinar.recording_url} />
       </div>
     </Container>
   )
