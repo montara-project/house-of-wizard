@@ -3,6 +3,18 @@
 All notable changes to this project are documented in this file. Versions follow the git tags (`v*`); Docker images are published to ghcr.io with the same version.
 
 
+## [0.2.0](https://github.com/montara-project/house-of-wizard/compare/v0.1.0...v0.2.0) (2026-12-28)
+
+### Features
+
+* add microsoft identity ([6902a0c](https://github.com/montara-project/house-of-wizard/commit/6902a0c52f815873dba3410b41110b845d270b48))
+* **web-ui:** replace the login page image ([7edccd8](https://github.com/montara-project/house-of-wizard/commit/7edccd8a3af88fe7b82ef36715fb27b69aa916e2))
+* **web-ui:** sign in through providers only ([bd3998e](https://github.com/montara-project/house-of-wizard/commit/bd3998e916d253764f0c1054d3c4077926ae3c1c))
+
+### Bug Fixes
+
+* update how main web CF ([e9b91e0](https://github.com/montara-project/house-of-wizard/commit/e9b91e01a0b765f2719dbc676bad3e8a65c6c5f0))
+
 ## 0.1.0 (2026-12-28)
 
 ### Features
