@@ -2,7 +2,7 @@ import { mutationOptions, queryOptions } from '@tanstack/react-query'
 
 import { getQueryClient } from '@/lib/providers/react-query'
 
-import type { ChangePasswordDto, ProfileDto } from '../dtos/profile'
+import type { ProfileDto } from '../dtos/profile'
 
 import { services } from '../services'
 
@@ -29,15 +29,6 @@ const updateProfile = () =>
     onSuccess: () => getQueryClient().invalidateQueries({ queryKey: [PROFILE_QUERY_KEY] }),
   })
 
-/** Changes the password. The API then ends every session, this one included. */
-const changePassword = () =>
-  mutationOptions({
-    mutationFn: async ({ old_password, password }: ChangePasswordDto) => {
-      const res = await services.auth.changePassword({ old_password, password })
-      return res.data
-    },
-  })
-
 /** Ask for Google's consent page, which returns the browser to the given URL. */
 const googleUrl = () =>
   mutationOptions({
@@ -51,5 +42,4 @@ export const authQueries = {
   profile,
   googleUrl,
   updateProfile,
-  changePassword,
 } as const

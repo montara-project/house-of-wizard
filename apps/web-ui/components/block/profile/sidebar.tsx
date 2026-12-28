@@ -5,14 +5,13 @@ import {
   type Icon,
   IconActivity,
   IconCalendarCheck,
-  IconLock,
   IconLogout,
   IconUser,
 } from '@tabler/icons-react'
 
 import { signOut } from '@/lib/auth/session'
 
-export type ProfileTab = 'attendances' | 'general' | 'security' | 'activity'
+export type ProfileTab = 'attendances' | 'general' | 'activity'
 
 interface ProfileSidebarProps {
   activeTab: ProfileTab
@@ -22,7 +21,6 @@ interface ProfileSidebarProps {
 const TABS: { id: ProfileTab; label: string; icon: Icon }[] = [
   { id: 'attendances', label: 'Attendances', icon: IconCalendarCheck },
   { id: 'general', label: 'General', icon: IconUser },
-  { id: 'security', label: 'Security', icon: IconLock },
   { id: 'activity', label: 'Activity', icon: IconActivity },
 ]
 
