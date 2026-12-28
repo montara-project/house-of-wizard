@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -103,6 +104,14 @@ func parseFlag(cfg *config.Config) {
 	flag.StringVar(&cfg.Auth.GoogleClientID, "google-client-id", envString("GOOGLE_CLIENT_ID", ""), "Google OAuth client ID (empty disables Google sign-in)")
 	flag.StringVar(&cfg.Auth.GoogleClientSecret, "google-client-secret", envString("GOOGLE_CLIENT_SECRET", ""), "Google OAuth client secret")
 
+	// Admin single sign-on (OIDC)
+	flag.StringVar(&cfg.OIDC.Issuer, "oidc-issuer", envString("OIDC_ISSUER", ""), "OIDC issuer URL for the admin app (empty disables OIDC sign-in)")
+	flag.StringVar(&cfg.OIDC.ClientID, "oidc-client-id", envString("OIDC_CLIENT_ID", ""), "OIDC client ID")
+	flag.StringVar(&cfg.OIDC.ClientSecret, "oidc-client-secret", envString("OIDC_CLIENT_SECRET", ""), "OIDC client secret")
+	flag.StringVar(&cfg.OIDC.ProviderName, "oidc-provider-name", envString("OIDC_PROVIDER_NAME", ""), "Provider name on the sign-in button (default Pocket ID)")
+	flag.BoolVar(&cfg.OIDC.AutoProvision, "oidc-auto-provision", envBool("OIDC_AUTO_PROVISION", true), "Create an admin for an OIDC sign-in that matches no user")
+	flag.BoolVar(&cfg.OIDC.DisablePasswordLogin, "oidc-disable-password-login", envBool("OIDC_DISABLE_PASSWORD_LOGIN", false), "Refuse password sign-in for admins, leaving OIDC")
+
 	// Payments (Midtrans)
 	flag.StringVar(&cfg.App.WebURL, "web-url", envString("WEB_URL", "http://localhost:3000"), "Public URL of the web app, where a customer returns after paying")
 	flag.StringVar(&cfg.Midtrans.ServerKey, "midtrans-server-key", envString("MIDTRANS_SERVER_KEY", ""), "Midtrans server key (empty disables payments)")
@@ -126,6 +135,11 @@ func parseFlag(cfg *config.Config) {
 	if cfg.Auth.BaseURL == "" {
 		cfg.Auth.BaseURL = fmt.Sprintf("http://localhost:%d", cfg.App.Port)
 	}
+
+	if cfg.OIDC.ProviderName == "" {
+		cfg.OIDC.ProviderName = "Pocket ID"
+	}
+	cfg.OIDC.Issuer = strings.TrimSuffix(cfg.OIDC.Issuer, "/")
 
 	validateFlag(cfg)
 }
@@ -200,6 +214,10 @@ func validateFlag(cfg *config.Config) {
 		log.Fatal("flags google-client-id and google-client-secret must be provided together")
 	}
 
+	if err := validateOIDC(cfg.OIDC); err != nil {
+		log.Fatal(err)
+	}
+
 	// Entries feed fiber.TrustProxyConfig.Proxies — a malformed one panics in
 	// fiber.New, so reject it here with a readable flag error.
 	for _, p := range splitCSV(cfg.App.TrustedProxies) {
@@ -209,6 +227,22 @@ func validateFlag(cfg *config.Config) {
 			}
 		}
 	}
+}
+
+// validateOIDC checks the settings of the admin single sign-on.
+func validateOIDC(cfg config.ConfigOIDC) error {
+	configured := cfg.Issuer != ""
+	if configured != (cfg.ClientID != "") || configured != (cfg.ClientSecret != "") {
+		return errors.New("flags oidc-issuer, oidc-client-id and oidc-client-secret must be provided together")
+	}
+	if configured && !isSecureURL(cfg.Issuer) {
+		return fmt.Errorf("flag oidc-issuer: %q must be an https URL like https://id.example.com", cfg.Issuer)
+	}
+	// Otherwise no admin could sign in.
+	if cfg.DisablePasswordLogin && !configured {
+		return errors.New("flag oidc-disable-password-login needs oidc-issuer")
+	}
+	return nil
 }
 
 // isOrigin reports whether s is a scheme and host without a path.

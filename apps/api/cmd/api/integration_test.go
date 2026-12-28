@@ -70,25 +70,7 @@ func TestIntegration(t *testing.T) {
 		},
 	}
 
-	// Start from nothing; this also runs every down migration.
-	migrateDB, err := lib.OpenDB(dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := lib.NewMigrator(migrateDB)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := m.Version(); err == nil {
-		if err := m.Down(); err != nil {
-			t.Fatalf("down: %v", err)
-		}
-	}
-	m.Close()
-
-	if err := migrateUp(&cfg.DB, logger); err != nil {
-		t.Fatalf("migrate up: %v", err)
-	}
+	resetDatabase(t, &cfg.DB)
 
 	db, err := connectDB(&cfg.DB)
 	if err != nil {
@@ -98,7 +80,7 @@ func TestIntegration(t *testing.T) {
 
 	repos := repositories.New(db)
 	mirror := mirrorUser(&repos.User)
-	auth := newAuth(cfg, mirror, logger)
+	auth := newAuth(cfg, &repos.User, logger)
 	defer auth.CloseSystems()
 	defer auth.ClosePlugins()
 
@@ -383,5 +365,29 @@ func TestIntegration(t *testing.T) {
 	}
 	if status != http.StatusTooManyRequests {
 		t.Fatalf("sign in %d times with spoofed prefixes: last %d, want 429", authRateLimit+1, status)
+	}
+}
+
+// resetDatabase wipes the test database and migrates it from nothing, which
+// also runs every down migration.
+func resetDatabase(t *testing.T, cfg *config.ConfigDB) {
+	t.Helper()
+	db, err := lib.OpenDB(cfg.DSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := lib.NewMigrator(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+
+	if _, _, err := m.Version(); err == nil {
+		if err := m.Down(); err != nil {
+			t.Fatalf("down: %v", err)
+		}
+	}
+	if err := migrateUp(cfg, slog.New(slog.DiscardHandler)); err != nil {
+		t.Fatalf("migrate up: %v", err)
 	}
 }

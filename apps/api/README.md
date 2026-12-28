@@ -28,6 +28,7 @@ secret is passed as a process argument.
 | `MIGRATE_ON_BOOT`                        | Apply the embedded migrations before serving.                                                                                                                        |
 | `SEED_ON_BOOT`                           | Run the seeders before serving; needs `SUPER_USER`.                                                                                                                  |
 | `SUPER_USER`                             | `email:password`, password of 12 to 128 characters.                                                                                                                  |
+| `OIDC_*`                                 | Admin single sign-on, see [below](#admin-single-sign-on).                                                                                                            |
 | `WEB_URL`                                | Origin of the web app: Midtrans returns the buyer to `/payment/finish` there, and a Google sign-in may end there.                                                    |
 | `MIDTRANS_SERVER_KEY`, `MIDTRANS_SNAP_URL` | Payments. Without the key, checkout answers 503.                                                                                                                   |
 | `STORAGE_*`                              | S3 bucket for uploads. Without credentials, uploads answer 503.                                                                                                      |
@@ -96,6 +97,31 @@ The API accepts either the cookie or `Authorization: Bearer <access_token>`.
   refused with 403 unless the origin is in `CORS_ALLOWED_ORIGINS`. Clients
   that are not browsers are unaffected.
 
+### Admin single sign-on
+
+The admin app can sign in through Pocket ID, or any other OpenID Connect
+provider with a discovery document. Register a client there with the redirect
+URI `$AUTH_BASE_URL/v1/auth/oauth2/callback/oidc`, then set `OIDC_ISSUER`,
+`OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`. The admin app's origin has to be in
+`CORS_ALLOWED_ORIGINS`.
+
+**Limit the client to your admin group.** Everyone the provider lets in with a
+verified email becomes an Admin, an existing customer included; a Super User
+stays one. Blocked, inactive and deleted accounts are refused.
+
+| Variable                      | Default     | Notes                                                                                             |
+| ----------------------------- | ----------- | ------------------------------------------------------------------------------------------------- |
+| `OIDC_PROVIDER_NAME`          | `Pocket ID` | Name on the sign-in button.                                                                       |
+| `OIDC_AUTO_PROVISION`         | `true`      | Create an Admin for a sign-in that matches no user. `false` refuses it.                           |
+| `OIDC_DISABLE_PASSWORD_LOGIN` | `false`     | Refuse the password of Admins and Super Users. Google and magic link still work for their emails. |
+
+- Removing someone from the group stops new sign-ins only. Their role and
+  sessions here stay, so block the account in the admin app as well.
+- The endpoints are read once, on boot. If the provider is down at that moment,
+  OIDC sign-in stays off until the API restarts. With passwords disabled no
+  admin can sign in meanwhile; set `OIDC_DISABLE_PASSWORD_LOGIN=false` to get in.
+- `GET /v1/auth/methods` tells the admin app which methods to show.
+
 ## Payments
 
 `POST /v1/transactions` with `{"plan_ids": [...]}` opens a transaction and
@@ -108,8 +134,16 @@ grants the membership and stores the invoice.
 
 `scripts/import_legacy.sql` copies the old database into an empty one, in one
 transaction. Its header lists the steps and variables. It stops and lists the
-rows the new schema cannot hold instead of dropping them. Ids and passwords are
-kept; sessions are not, so everybody signs in again once.
+rows the new schema cannot hold instead of dropping them. Passwords are kept;
+sessions are not, so everybody signs in again once.
+
+The old version 4 ids become version 7 ids that carry each row's `created_at`,
+and every reference follows. Built-in roles and transactions not paid yet keep
+their id: the code names the former, and Midtrans sends the latter back as the
+`order_id` when the customer pays.
+
+`scripts/db_transfer.sh` then moves the result to production, from one PostgreSQL
+container to another through a gzipped dump. Its header lists what stays behind.
 
 At cutover, change the Google redirect URI to
 `/v1/auth/oauth2/callback/google` on the API.

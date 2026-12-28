@@ -13,6 +13,10 @@ apps/api/bin/
 .env.*
 !.env.example
 
+# Database dumps hold personal data.
+*.sql.gz
+*.sql.gz.partial
+
 .DS_Store
 *.log
 .omc/

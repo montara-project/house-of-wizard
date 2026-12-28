@@ -19,6 +19,7 @@ type Config struct {
 	App      ConfigApp
 	DB       ConfigDB
 	Auth     ConfigAuth
+	OIDC     ConfigOIDC
 	Midtrans ConfigMidtrans
 	Storage  ConfigStorage
 	Sentry   ConfigSentry
@@ -48,6 +49,29 @@ type ConfigAuth struct {
 	GoogleClientID     string
 	GoogleClientSecret string
 }
+
+// ConfigOIDC configures single sign-on for the admin app; an empty Issuer
+// disables it.
+type ConfigOIDC struct {
+	Issuer       string
+	ClientID     string
+	ClientSecret string
+	// ProviderName is the label of the sign-in button.
+	ProviderName string
+	// AutoProvision creates an admin for a sign-in that matches no user.
+	AutoProvision bool
+	// DisablePasswordLogin refuses the password of admins, not of customers.
+	DisablePasswordLogin bool
+
+	// The provider's endpoints, discovered from the issuer on boot.
+	AuthURL     string
+	TokenURL    string
+	UserInfoURL string
+}
+
+// Enabled reports whether OIDC sign-in works: it is configured, and the
+// provider answered on boot.
+func (c ConfigOIDC) Enabled() bool { return c.AuthURL != "" }
 
 type ConfigApp struct {
 	Env                string

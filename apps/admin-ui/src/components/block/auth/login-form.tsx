@@ -1,44 +1,19 @@
-import { Button } from '@house-of-wizard/shared/components/ui/button'
-import { Field, FieldDescription, FieldGroup } from '@house-of-wizard/shared/components/ui/field'
-import { SignInSchema } from '@house-of-wizard/shared/dtos/auth'
-import { parseDto } from '@house-of-wizard/shared/dtos/parse'
-import { useAppForm } from '@house-of-wizard/shared/hooks/form'
+import {
+  FieldDescription,
+  FieldGroup,
+  FieldSeparator,
+} from '@house-of-wizard/shared/components/ui/field'
+import { Skeleton } from '@house-of-wizard/shared/components/ui/skeleton'
 import { cn } from '@house-of-wizard/shared/lib/utils'
 import { IconChartArcs } from '@tabler/icons-react'
-import { useRouter } from '@tanstack/react-router'
-import { useState } from 'react'
-import { toast } from 'sonner'
+import { useQuery } from '@tanstack/react-query'
 
-import { signInWithEmail } from '@/lib/auth/email-auth'
+import { queries } from '@/lib/api/queries'
+
+import OidcButton from './oidc-button'
+import PasswordForm from './password-form'
 
 export default function LoginForm({ className, ...props }: React.ComponentProps<'div'>) {
-  const router = useRouter()
-  const [isLoading, setIsLoading] = useState(false)
-
-  const form = useAppForm({
-    defaultValues: {
-      email: '',
-      password: '',
-    },
-    validators: {
-      onSubmit: SignInSchema,
-      onChange: SignInSchema,
-    },
-    onSubmit: async ({ value }) => {
-      setIsLoading(true)
-
-      try {
-        await signInWithEmail(parseDto(SignInSchema, value))
-        await router.invalidate()
-        await router.navigate({ to: '/dashboard' })
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'An error occurred')
-      } finally {
-        setIsLoading(false)
-      }
-    },
-  })
-
   return (
     <div className={cn('flex flex-col gap-6', className)} {...props}>
       <FieldGroup>
@@ -50,34 +25,34 @@ export default function LoginForm({ className, ...props }: React.ComponentProps<
           <FieldDescription>Sign in to continue</FieldDescription>
         </div>
 
-        <form
-          className="flex flex-col gap-6"
-          onSubmit={(e) => {
-            e.preventDefault()
-            form.handleSubmit()
-          }}
-        >
-          <form.AppField
-            name="email"
-            children={(field) => (
-              <field.TextField label="Email" placeholder="type your email" asterisk />
-            )}
-          />
-
-          <form.AppField
-            name="password"
-            children={(field) => (
-              <field.PasswordField label="Password" placeholder="type your password" asterisk />
-            )}
-          />
-
-          <Field>
-            <Button type="submit" disabled={isLoading}>
-              {isLoading ? 'Signing in...' : 'Login'}
-            </Button>
-          </Field>
-        </form>
+        <SignInOptions />
       </FieldGroup>
     </div>
+  )
+}
+
+/** The sign-in methods the API has enabled. */
+function SignInOptions() {
+  const { data: methods, isPending } = useQuery(queries.auth.methods())
+
+  if (isPending) return <Skeleton className="h-48 w-full" />
+
+  // Without an answer, offer the password: the API still refuses it when it is off.
+  if (!methods) return <PasswordForm />
+
+  if (!methods.password && !methods.oidc) {
+    return (
+      <FieldDescription role="alert" className="text-center">
+        {methods.oidc_name} is not available right now. Please contact the system administrator.
+      </FieldDescription>
+    )
+  }
+
+  return (
+    <>
+      {methods.password && <PasswordForm />}
+      {methods.password && methods.oidc && <FieldSeparator>Or</FieldSeparator>}
+      {methods.oidc && <OidcButton providerName={methods.oidc_name} />}
+    </>
   )
 }

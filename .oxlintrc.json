@@ -27,6 +27,7 @@
     "**/.vinext/",
     "**/routeTree.gen.ts",
     ".agents/",
-    ".claude/"
+    ".claude/",
+    ".trail/"
   ]
 }

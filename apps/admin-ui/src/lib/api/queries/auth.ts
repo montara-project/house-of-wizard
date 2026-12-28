@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query'
+import { mutationOptions, queryOptions } from '@tanstack/react-query'
 
 import { services } from '../services'
 
@@ -16,6 +16,29 @@ const profile = () =>
     },
   })
 
+/** How an admin may sign in. */
+const methods = () =>
+  queryOptions({
+    queryKey: ['sign-in-methods'],
+    // The sign-in page falls back to the password form.
+    retry: false,
+    queryFn: async () => {
+      const res = await services.auth.methods()
+      return res.data
+    },
+  })
+
+/** Ask for the OIDC provider's page, which returns the browser to the given URL. */
+const oidcUrl = () =>
+  mutationOptions({
+    mutationFn: async (redirectTo: string) => {
+      const res = await services.auth.oidcUrl(redirectTo)
+      return res.data.auth_url
+    },
+  })
+
 export const authQueries = {
   profile,
+  methods,
+  oidcUrl,
 } as const

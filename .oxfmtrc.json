@@ -17,6 +17,7 @@
     "**/*.tsbuildinfo",
     ".agents/",
     ".claude/",
+    ".trail/",
     ".omc/",
     "graft/",
     "apps/api/",
