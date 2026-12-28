@@ -2,7 +2,7 @@ import { bindings, defineConfig, defineWorker } from 'cf/config'
 
 export default defineConfig({
   worker: defineWorker({
-    name: 'house-of-wizard-web',
+    name: 'how-main-web',
     entrypoint: 'vinext/server/fetch-handler',
     compatibilityDate: '2026-10-22',
     compatibilityFlags: ['nodejs_compat'],
@@ -16,7 +16,6 @@ export default defineConfig({
       IMAGES: bindings.images(),
     },
     observability: { enabled: true },
-    // At cutover: takes the domain over from the previous site's Worker (how-main-web).
-    // domains: ["house-of-wizard.xyz"],
+    domains: ['house-of-wizard.xyz'],
   }),
 })

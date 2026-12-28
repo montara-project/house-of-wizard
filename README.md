@@ -79,6 +79,27 @@ The images are `ghcr.io/<owner>/<repo>/api` and `ghcr.io/<owner>/<repo>/admin` (
 - Secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`: the web-ui deploy.
 - Actions → General → "Allow GitHub Actions to create and approve pull requests": needed by Release Prepare.
 
+### Deploy the API and admin to Dokploy
+
+1. Create a separate PostgreSQL 18 service in Dokploy. Copy its internal connection URL to
+   `DB_DSN` and make sure the API can reach it over the private network.
+2. Create a **Docker Compose** service from this repository with path [`./docker-compose.yml`](./docker-compose.yml).
+   Copy [`.env.example`](./.env.example) into **Environment** and fill in the blank values.
+   Generate `APP_SECRET` once with `openssl rand -base64 32` and keep it across releases.
+   Use a verified Resend sender and a valid API key. Only the API receives the environment file.
+3. Set `IMAGE_TAG` to a published GHCR release for both images (Linux AMD64). For private
+   packages, configure GHCR pull credentials on the deployment server. Use HTTPS origins without
+   paths or trailing slashes. `API_URL` must match the value built into both frontends at release time.
+4. In [Dokploy Domains](https://docs.dokploy.com/docs/core/docker-compose/domains), route the
+   `API_URL` host to **api** on port **8080** and the `ADMIN_URL` host to **admin** on port **3001**.
+   Enable HTTPS for both. `WEB_URL` points to the existing Cloudflare Workers site.
+5. Back up an existing database before deploying. The API runs migrations on startup with seeding
+   off by default. After deployment, check `$API_URL/health` and open `$ADMIN_URL`.
+
+For optional API settings such as Google sign-in, Midtrans and storage, add the relevant variables
+from [`apps/api/.env.example`](./apps/api/.env.example) to **Environment**. To upgrade, change
+`IMAGE_TAG` to the new release and redeploy.
+
 ### Production domain
 
 `domains` in `apps/web-ui/cloudflare.config.ts` is commented out, so a release does not replace the previous
