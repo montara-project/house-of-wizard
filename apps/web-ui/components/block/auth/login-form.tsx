@@ -43,7 +43,7 @@ export default function LoginForm({ returnTo }: { returnTo: string }) {
             <img
               src={ASSETS.LOGIN_IMAGE}
               alt=""
-              className="absolute inset-0 h-full w-full object-cover dark:brightness-[0.2] dark:grayscale"
+              className="absolute inset-0 h-full w-full object-cover"
             />
           </div>
         </CardContent>

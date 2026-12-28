@@ -22,7 +22,7 @@ export const META: Metadata = {
     description: META_DESCRIPTION,
     url: SITE_URL,
     siteName: SITE_NAME,
-    images: [{ url: ASSETS.LOGIN_IMAGE, alt: META_TITLE }],
+    images: [{ url: ASSETS.SHARE_IMAGE, alt: META_TITLE }],
     locale: 'en_US',
     type: 'website',
   },
@@ -30,7 +30,7 @@ export const META: Metadata = {
     card: 'summary_large_image',
     title: META_TITLE,
     description: META_DESCRIPTION,
-    images: [ASSETS.LOGIN_IMAGE],
+    images: [ASSETS.SHARE_IMAGE],
   },
   manifest: '/favicon/site.webmanifest',
   icons: {
