@@ -76,6 +76,19 @@ export const Icons = {
       />
     </svg>
   ),
+  microsoftColorful: (props: IconProps) => (
+    <svg viewBox="0 0 23 23" role="img" {...props}>
+      <path fill="#F25022" d="M1 1h10v10H1z" />
+      <path fill="#7FBA00" d="M12 1h10v10H12z" />
+      <path fill="#00A4EF" d="M1 12h10v10H1z" />
+      <path fill="#FFB900" d="M12 12h10v10H12z" />
+    </svg>
+  ),
+  base: (props: IconProps) => (
+    <svg viewBox="0 0 24 24" role="img" {...props}>
+      <rect x="2" y="2" width="20" height="20" rx="2" fill="#0000FF" />
+    </svg>
+  ),
   github: (props: IconProps) => (
     <svg viewBox="0 0 438.549 438.549" {...props}>
       <path

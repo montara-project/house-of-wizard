@@ -1,5 +1,3 @@
-import type { SignInDto } from '@house-of-wizard/shared/dtos/auth'
-
 import { throwAxiosError } from '@house-of-wizard/shared/lib/axios-error'
 import {
   clearAuthTokens,
@@ -20,10 +18,6 @@ async function startSession(requestTokens: () => Promise<{ data: TokenPair }>) {
     clearAuthTokens()
     throwAxiosError(error)
   }
-}
-
-export function signInWithEmail(credentials: SignInDto) {
-  return startSession(() => services.auth.signIn(credentials))
 }
 
 /** Finish a Google sign-in, which left the browser with the API's session cookie. */

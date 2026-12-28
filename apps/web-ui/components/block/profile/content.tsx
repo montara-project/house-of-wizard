@@ -5,13 +5,11 @@ import { useState } from 'react'
 import ActivityContent from './activity'
 import AttendanceContent from './attendance'
 import GeneralContent from './general'
-import SecurityContent from './security'
 import { ProfileSidebar, type ProfileTab } from './sidebar'
 
 const TAB_CONTENT: Record<ProfileTab, React.ComponentType> = {
   attendances: AttendanceContent,
   general: GeneralContent,
-  security: SecurityContent,
   activity: ActivityContent,
 }
 
